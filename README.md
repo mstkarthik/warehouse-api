@@ -2,6 +2,14 @@
 
 Django REST Framework API for warehouse storage management, pallet operations, shuttle monitoring, occupancy analytics, and role-based access control.
 
+## Live Deployment
+
+**Backend API:** https://warehouse-api-ocoh.onrender.com
+
+**Health Check:** https://warehouse-api-ocoh.onrender.com/health/
+
+**Frontend:** https://warehouse-ui-nine.vercel.app
+
 ## Technology Stack
 
 - Python 3
@@ -22,7 +30,7 @@ Three user roles:
 - **AUDITOR:** Warehouse map, shuttle status, occupancy analytics, and activity history. Cannot perform pallet operations.
 - **TECHNICIAN:** Warehouse map, shuttle status, and pallet operations. Cannot access analytics or user management.
 
-JWT authentication protects API endpoints. Backend permissions enforce role restrictions.
+JWT authentication protects API endpoints. Backend permission classes enforce role restrictions.
 
 ### Warehouse Management
 
@@ -51,7 +59,7 @@ JWT authentication protects API endpoints. Backend permissions enforce role rest
 - Seven-day occupancy history.
 - Warehouse activity history.
 
-The historical chart displays daily occupied and free storage counts using reproducible sample history.
+The historical chart uses reproducible sample history and the current day's actual warehouse occupancy.
 
 ### Health Check
 
@@ -89,9 +97,9 @@ python -m venv venv
 pip install -r requirements.txt
 ```
 
-### Configure environment variables
+### Configure demo credentials
 
-Set local demo credentials before running the seed command:
+Set local demo passwords before running the seed command:
 
 ```powershell
 $env:EVAL_ADMIN_PASSWORD = "your-local-admin-password"
@@ -99,7 +107,17 @@ $env:EVAL_AUDITOR_PASSWORD = "your-local-auditor-password"
 $env:EVAL_TECHNICIAN_PASSWORD = "your-local-technician-password"
 ```
 
-Optional database configuration:
+Optional username overrides:
+
+```powershell
+$env:EVAL_ADMIN_USERNAME = "admin1"
+$env:EVAL_AUDITOR_USERNAME = "auditor1"
+$env:EVAL_TECHNICIAN_USERNAME = "technician1"
+```
+
+Without username overrides, the defaults are `admin1`, `auditor1`, and `technician1`.
+
+Optional SQLite configuration:
 
 ```powershell
 $env:SQLITE_PATH = "db.sqlite3"
@@ -119,15 +137,9 @@ python manage.py migrate
 python manage.py seed_demo
 ```
 
-This command initializes warehouse locations, shuttle data, demo users, and occupancy history. It can be run repeatedly.
+This command initializes warehouse locations, shuttle data, demo users, and occupancy history.
 
-Default local usernames:
-
-- `admin1`
-- `auditor1`
-- `technician1`
-
-Passwords are supplied through environment variables and are not committed to the repository.
+**Important:** The demo user seeding command updates passwords for existing demo users. Run it only when intentionally initializing or refreshing demo data.
 
 ### Run the API
 
@@ -152,6 +164,8 @@ Health check:
 | GET | `/api/auth/me/` | Current user details |
 | GET | `/api/auth/users/` | List users (Admin) |
 | POST | `/api/auth/users/` | Create user (Admin) |
+| GET | `/api/auth/users/<id>/` | Retrieve user (Admin) |
+| POST | `/api/auth/users/<id>/reset-password/` | Reset password (Admin) |
 | GET | `/api/warehouse/map/` | Warehouse map |
 | POST | `/api/warehouse/pallets/load/` | Load pallet |
 | POST | `/api/warehouse/pallets/unload/` | Unload pallet |
@@ -159,13 +173,24 @@ Health check:
 | GET | `/api/warehouse/dashboard/` | Occupancy analytics |
 | GET | `/api/warehouse/activities/` | Activity history |
 
-Authentication uses JWT Bearer tokens.
-
-Example:
+Authentication uses JWT Bearer tokens:
 
 ```http
 Authorization: Bearer <access_token>
 ```
+
+## Role Permissions
+
+| Feature | Admin | Auditor | Technician |
+|---|:---:|:---:|:---:|
+| Login | ✓ | ✓ | ✓ |
+| Warehouse map | ✓ | ✓ | ✓ |
+| Shuttle status | ✓ | ✓ | ✓ |
+| Load pallet | ✓ | ✗ | ✓ |
+| Unload pallet | ✓ | ✗ | ✓ |
+| Occupancy analytics | ✓ | ✓ | ✗ |
+| Activity history | ✓ | ✓ | ✗ |
+| User management | ✓ | ✗ | ✗ |
 
 ## Database Configuration
 
@@ -187,7 +212,7 @@ Never commit database credentials or connection strings.
 
 ## Production Deployment
 
-The backend can be deployed as a Python web service.
+The backend is deployed as a Python web service on Render.
 
 Build command:
 
@@ -198,14 +223,14 @@ pip install -r requirements.txt
 Start command:
 
 ```bash
-python manage.py migrate --noinput && python manage.py seed_demo && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+python manage.py migrate && gunicorn config.wsgi:application
 ```
 
 Health check path:
 
 `/health/`
 
-Configure production environment variables in the hosting provider:
+Configure these environment variables in the hosting provider:
 
 - `DJANGO_SECRET_KEY`
 - `DJANGO_DEBUG=False`
@@ -219,13 +244,7 @@ Configure production environment variables in the hosting provider:
 - `EVAL_TECHNICIAN_USERNAME`
 - `EVAL_TECHNICIAN_PASSWORD`
 
-Hosted demo usernames:
-
-- `demo_admin`
-- `demo_auditor`
-- `demo_technician`
-
-Use separate disposable passwords for hosted evaluation. Do not commit secrets.
+The production CORS configuration must include the deployed frontend origin.
 
 ## Testing
 
